@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en" class="antialiased">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>CronKant | Neural Link Engine</title>
+    
+    <link href="https://api.fontshare.com/v2/css?f[]=satoshi@900,700,500,400&f[]=general-sans@500,600,700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Satoshi', 'sans-serif'], mono: ['General Sans', 'monospace'] },
+                    colors: { brand: { 500: '#6366f1', 600: '#4f46e5' } }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --bg-body: #050508;
+            --bg-card: rgba(255, 255, 255, 0.03);
+            --bg-input: rgba(255, 255, 255, 0.05);
+            --text-main: #ffffff;
+            --text-muted: #94a3b8;
+            --border: rgba(255, 255, 255, 0.12);
+            --accent: #6366f1;
+            --nav-glass: rgba(5, 5, 8, 0.85);
+        }
+
+        [data-theme="light"] {
+            --bg-body: #ffffff;
+            --bg-card: #f8fafc;
+            --bg-input: #ffffff;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --border: #cbd5e1;
+            --accent: #4f46e5;
+            --nav-glass: rgba(255, 255, 255, 0.9);
+        }
+
+        body { 
+            background: var(--bg-body); 
+            color: var(--text-main); 
+            transition: background 0.4s ease, color 0.4s ease;
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+
+        [data-theme="light"] body {
+            background: radial-gradient(circle at top right, #f1f5f9, #ffffff);
+            background-attachment: fixed;
+        }
+
+        .theme-card { background: var(--bg-card); border: 1px solid var(--border); }
+        .theme-input { background: var(--bg-input); color: var(--text-main); border: 2px solid var(--border); }
+        
+        [data-theme="light"] .theme-card { border: 1.5px solid #cbd5e1; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05); }
+        [data-theme="light"] .theme-input { border: 2px solid #94a3b8; }
+
+        .pin-box {
+            width: 14%; max-width: 45px; height: 50px; text-align: center; font-size: 1.25rem; font-weight: 900;
+            border-radius: 10px; transition: all 0.2s; border: 2px solid var(--border);
+            background: var(--bg-input); color: var(--text-main);
+        }
+        @media (min-width: 640px) { .pin-box { height: 60px; font-size: 1.5rem; } }
+        .pin-box:focus { border-color: var(--accent); outline: none; transform: translateY(-2px); box-shadow: 0 5px 15px rgba(99, 102, 241, 0.2); }
+
+        .btn-loading { pointer-events: none; opacity: 0.7; color: transparent !important; position: relative; }
+        .btn-loading::after {
+            content: ""; position: absolute; width: 22px; height: 22px; top: 50%; left: 50%;
+            margin: -11px 0 0 -11px; border: 3px solid rgba(255,255,255,0.3);
+            border-top-color: #fff; border-radius: 50%; animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        #mobileMenu { transform: translateX(100%); transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        #mobileMenu.active { transform: translateX(0); }
+
+        .mobile-bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; height: 70px; z-index: 90; border-top: 1px solid var(--border); }
+        .content-area { padding-bottom: 90px; }
+
+        .modal { opacity: 0; pointer-events: none; transition: 0.3s; transform: scale(0.98); }
+        .modal.active { opacity: 1; pointer-events: auto; transform: scale(1); }
+        
+        .glass { background: var(--nav-glass); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid var(--border); }
+        
+        .safe-top { padding-top: env(safe-area-inset-top); }
+        .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+    </style>
+</head>
+<body class="content-area min-h-screen">
+
+    <!-- TOP NAVBAR -->
+    <nav class="fixed w-full z-50 top-0 glass h-16 sm:h-20 px-4 flex justify-between items-center transition-all safe-top">
+        <div class="flex items-center gap-2 sm:gap-3">
+            <div class="w-9 h-9 sm:w-11 sm:h-11 bg-brand-600 rounded-xl flex items-center justify-center shadow-lg shadow-brand-500/20">
+                <i class="fas fa-atom text-white text-base sm:text-lg"></i>
+            </div>
+            <span class="font-black text-lg sm:text-xl tracking-tighter italic">Cron<span class="text-brand-500">Kant</span></span>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-4">
+            <!-- LIVE COUNTER (Hidden text on tiny screens) -->
+            <div class="flex items-center gap-2 px-2 sm:px-3 py-1.5 rounded-full bg-green-500/10 border border-green-500/20">
+                <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                <span id="liveUsers" class="hidden xs:inline text-[9px] font-bold text-green-500 uppercase tracking-widest">1,842 LIVE</span>
+            </div>
+
+            <button onclick="toggleTheme()" class="w-9 h-9 sm:w-10 sm:h-10 rounded-full theme-card flex items-center justify-center hover:scale-105 transition">
+                <i id="themeIcon" class="fas fa-moon text-sm"></i>
+            </button>
+
+            <!-- AUTH STATUS (Visible on mobile if logged in) -->
+            <div id="topAuth" class="hidden flex items-center gap-3">
+                <div class="text-right leading-tight">
+                    <p class="text-[7px] font-black text-[var(--text-muted)] uppercase tracking-tighter">Balance</p>
+                    <p class="text-xs sm:text-sm font-black text-green-500 font-mono">₹<span id="navBalance">0.00</span></p>
+                </div>
+                <button onclick="logout()" class="hidden md:block text-red-500 hover:scale-110 transition p-2">
+                    <i class="fas fa-power-off"></i>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- MOBILE BOTTOM NAV -->
+    <div class="md:hidden mobile-bottom-nav glass flex justify-around items-center safe-bottom">
+        <button onclick="window.scrollTo({top:0, behavior:'smooth'})" class="flex flex-col items-center gap-1 text-brand-500">
+            <i class="fas fa-wand-magic-sparkles text-lg"></i>
+            <span class="text-[9px] font-bold uppercase">Engine</span>
+        </button>
+        <button onclick="openModal('rechargeModal')" class="flex flex-col items-center gap-1 text-[var(--text-muted)]">
+            <i class="fas fa-bolt-lightning text-lg"></i>
+            <span class="text-[9px] font-bold uppercase">Refuel</span>
+        </button>
+        <button onclick="toggleMobileMenu(true)" class="flex flex-col items-center gap-1 text-[var(--text-muted)]">
+            <i class="fas fa-bars-staggered text-lg"></i>
+            <span class="text-[9px] font-bold uppercase">Menu</span>
+        </button>
+    </div>
+
+    <!-- MOBILE SIDE MENU -->
+    <div id="mobileMenu" class="fixed inset-0 z-[100] md:hidden">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="toggleMobileMenu(false)"></div>
+        <div class="absolute right-0 top-0 bottom-0 w-[85%] max-w-sm glass border-l border-[var(--border)] p-6 sm:p-8 flex flex-col safe-top safe-bottom">
+            <div class="flex justify-between items-center mb-8">
+                <span class="font-black text-xl italic tracking-tighter">NAVIGATOR</span>
+                <button onclick="toggleMobileMenu(false)" class="w-10 h-10 rounded-full theme-card flex items-center justify-center"><i class="fas fa-times"></i></button>
+            </div>
+
+            <div class="space-y-4 flex-1 overflow-y-auto pr-2">
+                <div class="theme-card p-5 rounded-2xl mb-6 bg-gradient-to-br from-brand-600/10 to-transparent">
+                    <p class="text-[10px] font-black text-[var(--text-muted)] uppercase mb-1">Total Assets Credit</p>
+                    <p id="menuBalance" class="text-3xl font-black text-green-500 font-mono">₹0.00</p>
+                </div>
+
+                <div class="grid gap-3">
+                    <button onclick="openModal('legalTerms')" class="w-full flex items-center justify-between p-4 theme-card rounded-xl font-bold text-xs uppercase tracking-wider">
+                        <span><i class="fas fa-file-contract text-brand-500 mr-3"></i> Terms of Service</span>
+                        <i class="fas fa-chevron-right text-[10px] opacity-30"></i>
+                    </button>
+                    <button onclick="openModal('legalPrivacy')" class="w-full flex items-center justify-between p-4 theme-card rounded-xl font-bold text-xs uppercase tracking-wider">
+                        <span><i class="fas fa-user-shield text-brand-500 mr-3"></i> Privacy Protocol</span>
+                        <i class="fas fa-chevron-right text-[10px] opacity-30"></i>
+                    </button>
+                    <button onclick="openModal('legalRefund')" class="w-full flex items-center justify-between p-4 theme-card rounded-xl font-bold text-xs uppercase tracking-wider">
+                        <span><i class="fas fa-receipt text-brand-500 mr-3"></i> Refund Agreement</span>
+                        <i class="fas fa-chevron-right text-[10px] opacity-30"></i>
+                    </button>
+                </div>
+            </div>
+
+            <button onclick="logout()" class="w-full mt-6 py-4 bg-red-500/10 text-red-500 font-black rounded-2xl flex items-center justify-center gap-3 border border-red-500/20 active:bg-red-500/20 transition">
+                <i class="fas fa-sign-out-alt"></i> TERMINATE SESSION
+            </button>
+        </div>
+    </div>
+
+    <!-- MAIN DASHBOARD -->
+    <main class="max-w-4xl mx-auto px-4 pt-24 sm:pt-32 space-y-12 sm:space-y-20">
+        
+        <div class="text-center space-y-4 sm:space-y-6 animate-in fade-in slide-in-from-top-4 duration-700">
+            <h1 class="text-4xl xs:text-5xl sm:text-7xl font-black tracking-tighter leading-none">
+                Neural <span class="italic text-brand-500">Asset</span> <br class="hidden xs:block">Engine v2.0
+            </h1>
+            <p class="text-[var(--text-muted)] text-xs sm:text-base max-w-md mx-auto font-medium leading-relaxed px-4">
+                Generate high-yield affiliate assets at ₹0.50 per link. 
+                <span class="text-brand-500 font-bold italic block sm:inline mt-1 sm:mt-0">Speed. Precision. Profit.</span>
+            </p>
+        </div>
+
+        <!-- GENERATOR BOX -->
+        <div class="max-w-3xl mx-auto relative group px-2 sm:px-0">
+            <div class="absolute -inset-2 bg-brand-500 opacity-10 blur-3xl rounded-full group-hover:opacity-25 transition duration-1000"></div>
+            <div class="relative glass rounded-[2rem] sm:rounded-[2.5rem] p-5 sm:p-10 md:p-12 overflow-hidden shadow-2xl">
+                
+                <!-- LOCK OVERLAY -->
+                <div id="lockOverlay" class="absolute inset-0 z-20 glass rounded-[2rem] sm:rounded-[2.5rem] flex flex-col items-center justify-center text-center p-6 sm:p-8 transition-all duration-500">
+                    <div class="w-16 h-16 sm:w-20 sm:h-20 bg-brand-500/10 rounded-2xl sm:rounded-3xl flex items-center justify-center mb-6 rotate-12 border border-brand-500/20 shadow-inner">
+                        <i class="fas fa-shield-halved text-brand-500 text-2xl sm:text-3xl"></i>
+                    </div>
+                    <h2 class="text-2xl sm:text-3xl font-black mb-2 italic tracking-tight">Access Restricted</h2>
+                    <p class="text-[var(--text-muted)] text-[10px] mb-8 sm:mb-10 max-w-xs font-bold uppercase tracking-widest">Identify Yourself to Start Generating</p>
+                    <div class="flex flex-col sm:flex-row w-full max-w-sm gap-3 sm:gap-4">
+                        <button onclick="openModal('registerModal')" class="flex-1 py-4 bg-brand-600 text-white font-black rounded-xl sm:rounded-2xl shadow-xl shadow-brand-500/30 active:scale-95 transition text-sm">INITIALIZE</button>
+                        <button onclick="openModal('loginModal')" class="flex-1 py-4 theme-card font-black rounded-xl sm:rounded-2xl active:scale-95 transition text-sm">LOGIN</button>
+                    </div>
+                </div>
+
+                <!-- GENERATOR FORM -->
+                <div class="space-y-6 sm:space-y-8">
+                    <div class="space-y-2 sm:space-y-3">
+                        <label class="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-brand-500 ml-1">Marketplace Destination URL</label>
+                        <div class="relative group">
+                            <input type="text" id="rawUrl" placeholder="Amazon/Flipkart Link..." class="w-full theme-input p-4 sm:p-5 rounded-xl sm:rounded-2xl outline-none focus:ring-4 ring-brand-500/10 font-mono text-xs sm:text-sm">
+                            <button onclick="pasteFromClipboard()" class="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-brand-500 p-2 active:scale-125 transition"><i class="fas fa-paste"></i></button>
+                        </div>
+                    </div>
+
+                    <div class="grid sm:grid-cols-2 gap-4 sm:gap-6">
+                        <div class="space-y-2 sm:space-y-3">
+                            <label class="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-brand-500 ml-1">Affiliate ID (Tag)</label>
+                            <input type="text" id="userTag" placeholder="CronKant-21" class="w-full theme-input p-4 sm:p-5 rounded-xl sm:rounded-2xl outline-none font-mono text-sm">
+                        </div>
+                        <div class="flex items-end">
+                            <button onclick="generateLink()" id="genBtn" class="w-full h-14 sm:h-[66px] bg-brand-600 hover:bg-brand-500 text-white font-black rounded-xl sm:rounded-2xl shadow-xl shadow-brand-500/30 transition-all flex items-center justify-center active:scale-95 text-sm sm:text-base">
+                                GENERATE ASSET
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="outputArea" class="hidden pt-6 sm:pt-8 border-t border-[var(--border)] animate-in slide-in-from-bottom-6">
+                        <div class="p-2 sm:p-3 theme-card rounded-xl sm:rounded-2xl flex items-center gap-2 sm:gap-3 bg-brand-500/5">
+                            <input id="finalLink" readonly class="bg-transparent w-full text-green-500 font-mono text-[10px] sm:text-sm px-2 py-2 outline-none">
+                            <button onclick="copyLink()" class="px-4 sm:px-8 py-2 sm:py-3 bg-brand-600 text-white rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-black shrink-0 active:scale-90 transition uppercase">COPY</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PERSONAL VAULT (HISTORY) -->
+        <div class="space-y-6 sm:space-y-8 pb-10 sm:pb-20">
+            <div class="flex items-center justify-between border-b border-[var(--border)] pb-4">
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-brand-500/10 flex items-center justify-center border border-brand-500/20">
+                        <i class="fas fa-vault text-brand-500 text-sm"></i>
+                    </div>
+                    <h3 class="text-xl sm:text-2xl font-black italic tracking-tighter">Personal Vault</h3>
+                </div>
+                <button onclick="deleteHistory('all')" class="text-[9px] sm:text-[10px] font-black uppercase text-red-500 hover:underline tracking-widest">PURGE VAULT</button>
+            </div>
+            
+            <div id="historyGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+                <!-- HISTORY ITEMS LOAD HERE -->
+                <div class="col-span-full py-16 text-center text-[var(--text-muted)] opacity-30">
+                    <i class="fas fa-history text-4xl mb-4"></i>
+                    <p class="font-black uppercase tracking-widest text-[9px]">No Assets Stored</p>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- DESKTOP FOOTER -->
+    <footer class="hidden md:block border-t border-[var(--border)] py-16 bg-[var(--bg-card)]">
+        <div class="max-w-6xl mx-auto px-6 grid grid-cols-4 gap-12">
+            <div class="col-span-2 space-y-6">
+                <div class="flex items-center gap-2 font-black text-2xl italic tracking-tighter">Cron<span class="text-brand-500">Kant</span></div>
+                <p class="text-[var(--text-muted)] text-xs leading-relaxed max-w-sm">Neural asset generation system v2.0. Built for scale, optimized for conversion across all digital endpoints.</p>
+            </div>
+            <div class="space-y-4">
+                <h4 class="text-[10px] font-black uppercase text-brand-500 tracking-widest font-mono">Protocols</h4>
+                <ul class="text-xs text-[var(--text-muted)] space-y-3 font-bold">
+                    <li onclick="openModal('legalTerms')" class="hover:text-brand-500 cursor-pointer transition">Terms of Service</li>
+                    <li onclick="openModal('legalPrivacy')" class="hover:text-brand-500 cursor-pointer transition">Privacy Policy</li>
+                    <li onclick="openModal('legalRefund')" class="hover:text-brand-500 cursor-pointer transition">Refund Agreement</li>
+                </ul>
+            </div>
+            <div class="space-y-6 text-right">
+                <h4 class="text-[10px] font-black uppercase text-brand-500 tracking-widest font-mono">System Status</h4>
+                <div class="flex justify-end gap-6 text-xl">
+                    <i class="fab fa-telegram hover:text-brand-500 cursor-pointer transition"></i>
+                    <i class="fab fa-twitter hover:text-brand-500 cursor-pointer transition"></i>
+                </div>
+                <p class="text-[9px] text-[var(--text-muted)] uppercase font-black">© 2025 NEURAL COMMERCE LTD.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- MODALS -->
+
+    <!-- REGISTER MODAL -->
+    <div id="registerModal" class="modal fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/90 backdrop-blur-sm">
+        <div class="bg-[var(--bg-body)] theme-card w-full max-w-sm p-6 sm:p-8 rounded-[2rem] relative shadow-2xl border-2 overflow-hidden">
+            <button onclick="closeModal('registerModal')" class="absolute top-6 right-6 text-[var(--text-muted)]"><i class="fas fa-times"></i></button>
+            <h2 class="text-2xl sm:text-3xl font-black mb-1 italic">Join Neural</h2>
+            <p class="text-[9px] sm:text-[10px] font-black text-green-500 uppercase mb-8 tracking-widest">₹20 WELCOME BONUS READY</p>
+
+            <div class="space-y-5 text-left">
+                <div class="space-y-2">
+                    <label class="text-[8px] sm:text-[9px] font-black uppercase text-[var(--text-muted)] tracking-widest ml-1">Identity Number (Mobile)</label>
+                    <input id="regPhone" type="tel" placeholder="10-Digit Phone" class="w-full theme-input p-4 rounded-xl outline-none text-sm font-bold">
+                </div>
+                
+                <div class="space-y-3">
+                    <div class="flex justify-between items-center px-1">
+                        <label class="text-[8px] sm:text-[9px] font-black uppercase text-[var(--text-muted)] tracking-widest">Set 6-Digit PIN</label>
+                        <i onclick="togglePinView('regPinRow', this)" class="fas fa-eye text-brand-500 cursor-pointer text-xs"></i>
+                    </div>
+                    <div id="regPinRow" class="flex justify-between gap-1">
+                        <input type="password" maxlength="1" class="pin-box" onkeyup="pinStep(this, 1)">
+                        <input type="password" maxlength="1" class="pin-box" onkeyup="pinStep(this, 2)">
+                        <input type="password" maxlength="1" class="pin-box" onkeyup="pinStep(this, 3)">
+                        <input type="password" maxlength="1" class="pin-box" onkeyup="pinStep(this, 4)">
+                        <input type="password" maxlength="1" class="pin-box" onkeyup="pinStep(this, 5)">
+                        <input type="password" maxlength="1" class="pin-box" onkeyup="pinStep(this, 6)">
+                    </div>
+                </div>
+
+                <div class="p-3 sm:p-4 theme-card rounded-xl bg-brand-500/5">
+                    <div class="flex items-start gap-3">
+                        <input type="checkbox" id="agreeCheck" class="mt-1 accent-brand-500 w-4 h-4 rounded-md">
+                        <label for="agreeCheck" class="text-[8px] sm:text-[9px] text-[var(--text-muted)] leading-tight font-bold">
+                            I accept the <span onclick="openModal('legalTerms')" class="text-brand-500 underline cursor-pointer">Terms</span>, 
+                            <span onclick="openModal('legalPrivacy')" class="text-brand-500 underline cursor-pointer">Privacy</span> and 
+                            <span onclick="openModal('legalRefund')" class="text-brand-500 underline cursor-pointer">Refund Agreement</span>.
+                        </label>
+                    </div>
+                </div>
+
+                <button id="regBtn" onclick="authRegister()" class="w-full py-4 bg-brand-600 text-white font-black rounded-xl shadow-xl shadow-brand-500/30 active:scale-95 transition text-sm">INITIALIZE IDENTITY</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- LOGIN MODAL -->
+    <div id="loginModal" class="modal fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/90 backdrop-blur-sm">
+        <div class="bg-[var(--bg-body)] theme-card w-full max-w-sm p-6 sm:p-8 rounded-[2rem] relative shadow-2xl border-2">
+            <button onclick="closeModal('loginModal')" class="absolute top-6 right-6 text-[var(--text-muted)]"><i class="fas fa-times"></i></button>
+            <h2 class="text-2xl sm:text-3xl font-black mb-1 italic">Welcome Back</h2>
+            <p class="text-[9px] text-[var(--text-muted)] font-bold mb-8 uppercase tracking-widest">Authenticate System Session</p>
+
+            <div class="space-y-6 text-left">
+                <input id="loginPhone" type="tel" placeholder="Phone Number" class="w-full theme-input p-4 rounded-xl outline-none text-sm font-bold">
+                
+                <div class="space-y-3">
+                    <div class="flex justify-between items-center px-1">
+                        <label class="text-[9px] font-black uppercase text-[var(--text-muted)] tracking-widest">Secret PIN</label>
+                        <i onclick="togglePinView('loginPinRow', this)" class="fas fa-eye text-brand-500 cursor-pointer text-xs"></i>
+                    </div>
+                    <div id="loginPinRow" class="flex justify-between gap-1">
+                        <input type="password" maxlength="1" class="pin-box" onkeyup="pinStep(this, 1)">
+                        <input type="password" maxlength="1" class="pin-box" onkeyup="pinStep(this, 2)">
+                        <input type="password" maxlength="1" class="pin-box" onkeyup="pinStep(this, 3)">
+                        <input type="password" maxlength="1" class="pin-box" onkeyup="pinStep(this, 4)">
+                        <input type="password" maxlength="1" class="pin-box" onkeyup="pinStep(this, 5)">
+                        <input type="password" maxlength="1" class="pin-box" onkeyup="pinStep(this, 6)">
+                    </div>
+                </div>
+
+                <button id="loginBtn" onclick="authLogin()" class="w-full py-4 bg-brand-600 text-white font-black rounded-xl shadow-xl shadow-brand-500/30 active:scale-95 transition text-sm">LOGIN ENGINE</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- RECHARGE MODAL -->
+    <div id="rechargeModal" class="modal fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/95 backdrop-blur-md">
+        <div class="bg-[var(--bg-body)] theme-card w-full max-w-sm p-8 rounded-[2rem] relative text-center shadow-2xl">
+            <button onclick="closeModal('rechargeModal')" class="absolute top-6 right-6 text-[var(--text-muted)]"><i class="fas fa-times"></i></button>
+            <div class="w-16 h-16 bg-brand-600/10 rounded-full flex items-center justify-center mx-auto mb-6 text-brand-600 text-2xl">
+                <i class="fas fa-bolt-lightning"></i>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-black italic mb-2">Refuel Credits</h2>
+            <p class="text-[9px] text-[var(--text-muted)] font-bold mb-8 uppercase tracking-widest">1 CREDIT = 1 ASSET (₹0.50)</p>
+            
+            <div class="theme-card p-6 rounded-2xl mb-8 bg-gradient-to-br from-brand-600/10 to-transparent">
+                <p class="text-[8px] font-black text-brand-500 uppercase tracking-widest mb-1">Recommended Refuel</p>
+                <p class="text-4xl font-black tracking-tighter">₹20.00</p>
+                <p class="text-[10px] text-green-500 font-bold uppercase mt-2">Provides 40 Neural Credits</p>
+            </div>
+
+            <button id="payBtn" onclick="processPayment()" class="w-full py-4 bg-brand-600 text-white font-black rounded-xl shadow-xl shadow-brand-500/30 active:scale-95 transition">REFUEL NOW</button>
+        </div>
+    </div>
+
+    <!-- LEGAL MODALS (TEMPLATES) -->
+    <div id="legalTerms" class="modal fixed inset-0 z-[300] flex items-center justify-center p-4 bg-black/95 backdrop-blur-xl">
+        <div class="bg-[var(--bg-body)] theme-card w-full max-w-lg p-6 sm:p-8 rounded-[2rem] max-h-[75vh] overflow-y-auto relative text-left">
+            <button onclick="closeModal('legalTerms')" class="absolute top-6 right-6"><i class="fas fa-times"></i></button>
+            <h3 class="font-black text-lg sm:text-xl italic mb-6 uppercase tracking-tight">Terms of Service</h3>
+            <div class="text-xs text-[var(--text-muted)] leading-relaxed space-y-4 font-bold">
+                <p>CronKant provides an automated interface for optimizing affiliate pathways. Users are responsible for maintaining adherence to marketplace provider policies (Amazon/Flipkart).</p>
+                <p>We do not guarantee commission payouts as they are handled solely by the marketplace providers.</p>
+                <p>System abuse, botting, or automated probing of the engine is strictly forbidden and results in permanent ID termination.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST SYSTEM -->
+    <div id="toastRoot" class="fixed top-20 sm:top-8 left-1/2 -translate-x-1/2 z-[500] flex flex-col gap-2 pointer-events-none w-[90%] sm:w-auto items-center"></div>
+
+    <script>
+        // --- CORE UTILS ---
+        function toggleTheme() {
+            const html = document.documentElement;
+            const icon = document.getElementById('themeIcon');
+            const isLight = html.getAttribute('data-theme') === 'light';
+            
+            if (isLight) {
+                html.removeAttribute('data-theme');
+                icon.className = 'fas fa-moon text-sm';
+                localStorage.setItem('theme', 'dark');
+            } else {
+                html.setAttribute('data-theme', 'light');
+                icon.className = 'fas fa-sun text-sm';
+                localStorage.setItem('theme', 'light');
+            }
+        }
+        if(localStorage.getItem('theme') === 'light') {
+            document.documentElement.setAttribute('data-theme', 'light');
+            document.getElementById('themeIcon').className = 'fas fa-sun text-sm';
+        }
+
+        const openModal = (id) => document.getElementById(id).classList.add('active');
+        const closeModal = (id) => document.getElementById(id).classList.remove('active');
+
+        function toggleMobileMenu(show) {
+            const menu = document.getElementById('mobileMenu');
+            if(show) menu.classList.add('active');
+            else menu.classList.remove('active');
+        }
+
+        function showToast(msg, type = 'success') {
+            const root = document.getElementById('toastRoot');
+            const toast = document.createElement('div');
+            toast.className = `px-6 py-3 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-widest shadow-2xl animate-in fade-in slide-in-from-top-4 duration-300 text-center ${type === 'error' ? 'bg-red-500 text-white' : 'bg-brand-600 text-white'}`;
+            toast.innerText = msg;
+            root.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('fade-out');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // --- PIN HANDLING ---
+        function pinStep(el, index) {
+            el.value = el.value.replace(/[^0-9]/g, '');
+            if(el.value && index < 6) {
+                el.parentElement.children[index].focus();
+            } else if (!el.value && index > 1) {
+                el.parentElement.children[index-2].focus();
+            }
+        }
+
+        function getPinValue(rowId) {
+            let pin = "";
+            document.querySelectorAll(`#${rowId} input`).forEach(i => pin += i.value);
+            return pin;
+        }
+
+        function togglePinView(rowId, eye) {
+            const inputs = document.querySelectorAll(`#${rowId} input`);
+            const isHide = inputs[0].type === 'password';
+            inputs.forEach(i => i.type = isHide ? 'text' : 'password');
+            eye.className = isHide ? 'fas fa-eye-slash text-brand-500 cursor-pointer text-xs' : 'fas fa-eye text-brand-500 cursor-pointer text-xs';
+        }
+
+        // --- AUTH & ENGINE LOGIC ---
+        async function checkAuth() {
+            try {
+                const res = await fetch('/api/auth/status');
+                const data = await res.json();
+                if(data.is_logged_in) {
+                    document.getElementById('lockOverlay').classList.add('hidden');
+                    document.getElementById('topAuth').classList.remove('hidden');
+                    document.getElementById('navBalance').innerText = data.balance.toFixed(2);
+                    document.getElementById('menuBalance').innerText = '₹' + data.balance.toFixed(2);
+                    loadHistory();
+                }
+            } catch(e) { console.log('Auth check failed - silent bypass'); }
+        }
+
+        async function authRegister() {
+            if(!document.getElementById('agreeCheck').checked) return showToast('Agreements Required', 'error');
+            const phone = document.getElementById('regPhone').value;
+            const pin = getPinValue('regPinRow');
+            if(phone.length < 10 || pin.length < 6) return showToast('Invalid Identity Details', 'error');
+
+            const btn = document.getElementById('regBtn');
+            btn.classList.add('btn-loading');
+
+            try {
+                const res = await fetch('/api/auth/register', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({phone, pin})
+                });
+                const data = await res.json();
+                if(data.success) {
+                    showToast('Neural Identity Formed!');
+                    authLogin(phone, pin); 
+                } else {
+                    showToast(data.message, 'error');
+                    btn.classList.remove('btn-loading');
+                }
+            } catch(e) { 
+                btn.classList.remove('btn-loading');
+                showToast('Network Protocol Failure', 'error');
+            }
+        }
+
+        async function authLogin(p = null, pn = null) {
+            const phone = p || document.getElementById('loginPhone').value;
+            const pin = pn || getPinValue('loginPinRow');
+            
+            const btn = document.getElementById('loginBtn');
+            btn.classList.add('btn-loading');
+
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({phone, pin})
+                });
+                const data = await res.json();
+                if(data.success) {
+                    window.location.reload();
+                } else {
+                    showToast(data.message, 'error');
+                    btn.classList.remove('btn-loading');
+                }
+            } catch(e) {
+                btn.classList.remove('btn-loading');
+                showToast('Authentication Blocked', 'error');
+            }
+        }
+
+        function logout() {
+            fetch('/api/auth/logout', {method:'POST'}).then(() => window.location.reload());
+        }
+
+        // --- HISTORY & GENERATOR ---
+        async function loadHistory() {
+            const grid = document.getElementById('historyGrid');
+            try {
+                const res = await fetch('/api/user/history');
+                const data = await res.json();
+                if(!data.history || data.history.length === 0) {
+                    grid.innerHTML = `<div class="col-span-full py-16 text-center text-[var(--text-muted)] opacity-30"><i class="fas fa-history text-4xl mb-4"></i><p class="font-black uppercase tracking-widest text-[9px]">Vault is Empty</p></div>`;
+                    return;
+                }
+                grid.innerHTML = data.history.map(item => `
+                    <div class="p-4 sm:p-5 theme-card rounded-2xl relative animate-in fade-in slide-in-from-bottom-2 duration-500">
+                        <div class="flex justify-between items-center mb-4">
+                            <span class="text-[7px] sm:text-[8px] font-black text-brand-500 uppercase tracking-widest bg-brand-500/10 px-2 py-1 rounded">${item.date}</span>
+                            <button onclick="deleteHistory(${item.id})" class="text-red-500/30 hover:text-red-500 transition"><i class="fas fa-trash-can text-xs"></i></button>
+                        </div>
+                        <p class="text-[9px] sm:text-[10px] text-[var(--text-muted)] truncate mb-4 italic font-bold opacity-70">${item.original}</p>
+                        <div class="flex gap-2">
+                            <input readonly value="${item.generated}" class="w-full bg-black/10 border-none rounded-lg p-3 text-[9px] font-mono text-green-500 outline-none">
+                            <button onclick="navigator.clipboard.writeText('${item.generated}'); showToast('Asset Copied!')" class="px-4 bg-brand-600/10 text-brand-500 rounded-lg hover:bg-brand-600 hover:text-white transition"><i class="fas fa-copy text-xs"></i></button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch(e) {}
+        }
+
+        async function deleteHistory(id) {
+            const res = await fetch('/api/user/history/delete', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({id: id})
+            });
+            if((await res.json()).success) {
+                showToast('Asset Purged');
+                loadHistory();
+            }
+        }
+
+        async function generateLink() {
+            const url = document.getElementById('rawUrl').value;
+            const tag = document.getElementById('userTag').value;
+            if(!url || !tag) return showToast('Inputs Required', 'error');
+
+            const btn = document.getElementById('genBtn');
+            btn.classList.add('btn-loading');
+
+            try {
+                const res = await fetch('/api/generate-link', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({url, tag})
+                });
+                const data = await res.json();
+                btn.classList.remove('btn-loading');
+
+                if(data.success) {
+                    document.getElementById('outputArea').classList.remove('hidden');
+                    document.getElementById('finalLink').value = data.link;
+                    document.getElementById('navBalance').innerText = data.new_balance.toFixed(2);
+                    document.getElementById('menuBalance').innerText = '₹' + data.new_balance.toFixed(2);
+                    showToast('Neural Asset Ready');
+                    loadHistory();
+                } else if(res.status === 402) {
+                    showToast('Refuel Credits Required', 'error');
+                    openModal('rechargeModal');
+                } else showToast(data.message, 'error');
+            } catch(e) {
+                btn.classList.remove('btn-loading');
+                showToast('Engine Malfunction', 'error');
+            }
+        }
+
+        function copyLink() {
+            const el = document.getElementById('finalLink');
+            navigator.clipboard.writeText(el.value);
+            showToast('Asset Copied!');
+        }
+
+        async function pasteFromClipboard() {
+            try {
+                const text = await navigator.clipboard.readText();
+                if(text) document.getElementById('rawUrl').value = text;
+            } catch(e) { showToast('Clipboard Restricted', 'error'); }
+        }
+
+        // --- PAYMENT GATEWAY ---
+        async function processPayment() {
+            const btn = document.getElementById('payBtn');
+            btn.classList.add('btn-loading');
+
+            try {
+                const res = await fetch('/api/payment/create-order', {method:'POST'});
+                const data = await res.json();
+                
+                if(data.dev_mode) {
+                    showToast('Dev Mode: Credit Success');
+                    setTimeout(() => window.location.reload(), 1000);
+                } else {
+                    const options = {
+                        "key": data.key,
+                        "amount": data.amount,
+                        "currency": "INR",
+                        "order_id": data.order_id,
+                        "handler": async function(response) {
+                            const v = await fetch('/api/payment/verify', {
+                                method: 'POST',
+                                headers: {'Content-Type': 'application/json'},
+                                body: JSON.stringify(response)
+                            });
+                            if((await v.json()).success) window.location.reload();
+                        },
+                        "modal": {
+                            "ondismiss": function(){ btn.classList.remove('btn-loading'); }
+                        }
+                    };
+                    btn.classList.remove('btn-loading');
+                    new Razorpay(options).open();
+                }
+            } catch(e) {
+                btn.classList.remove('btn-loading');
+                showToast('Payment Gateway Error', 'error');
+            }
+        }
+
+        // --- INIT ---
+        checkAuth();
+        // Live Counter Simulation
+        setInterval(() => {
+            const el = document.getElementById('liveUsers');
+            if(!el) return;
+            let curr = parseInt(el.innerText.replace(',', '')) || 1842;
+            el.innerText = (curr + (Math.floor(Math.random()*7)-3)).toLocaleString() + " LIVE";
+        }, 4000);
+    </script>
+</body>
+</html>
